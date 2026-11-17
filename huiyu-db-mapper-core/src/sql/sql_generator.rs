@@ -102,19 +102,34 @@ pub trait BaseSqlGenerator{
     }
 
     fn gen_insert_batch_sql<E>(&self, e_vec: &Vec<E>)->(String,Vec<ParamValue>) where E:Entity{
+        // 列名与绑定参数同取一份 get_column_infos()：数量/顺序天然一致，占位符个数恒等于参数个数，
+        // 从根上杜绝「全列占位 vs 非空绑定」错位（缺陷一的真正来源）；单用 column_names() 时二者可能不同源。
+        let column_infos = E::get_column_infos();
+        // 列名一律走 transfer_case_sensitive_name，与 gen_insert_one_sql / 查询侧同口径：
+        // 大小写敏感库（如 MySQL 加反引号）下批量插入的列名不再漏转义。
+        let column_names: Vec<String> = column_infos
+            .iter()
+            .map(|c| self.transfer_case_sensitive_name::<E>(c.column_name))
+            .collect();
         let mut params = Vec::new();
         for e in e_vec{
-            for column_info in E::get_column_infos(){
+            for column_info in &column_infos{
                 let value = e.get_value_by_column_name(column_info.column_name);
                 if value.is_not_null(){
                     params.push(value);
                 }else if column_info.column_type==ColumnType::DateTime && (column_info.fill_on_insert || column_info.fill_on_update){
                     params.push(ParamValue::DateTime(Local::now()));
-
+                }else{
+                    // 列名与占位符按全列生成，空列也必须占一个位：
+                    // 少绑一个参数会在服务端解析期就撞「Statement takes 15 parameters but 14 was supplied」
+                    params.push(ParamValue::Null);
                 }
             }
         }
-        (format!("insert into {}({}) values {}", self.transfer_case_sensitive_name::<E>(E::table_name()),E::column_names().join(","),vec![format!("({})", vec!["?";E::column_names().len()].join(",")).as_str();e_vec.len()].join(" ")),params)
+        // 多行元组之间只能是逗号：写成空格 MySQL 解析期即报 1064，整批一行不剩
+        // （N=1 时 join 不产生分隔符，所以这条分支只在批量第一次长到两行那天才暴露）
+        let row_ph = format!("({})", vec!["?";column_names.len()].join(","));
+        (format!("insert into {}({}) values {}", self.transfer_case_sensitive_name::<E>(E::table_name()),column_names.join(","),vec![row_ph.as_str();e_vec.len()].join(",")),params)
     }
 
     fn gen_select_by_key_sql<E>(&self,k : E::K) ->(String,ParamValue) where E:Entity{
@@ -367,5 +382,197 @@ pub trait QueryWrapperSqlGenerator : BaseSqlGenerator + PageSqlGenerator + Where
             }
         }
         (where_sql_vec.join(format!(" {} ", query_item_group.relation_type.to_sql()).as_str()), query_value_vec)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BaseSqlGenerator;
+    use crate::base::entity::{ColumnInfo, ColumnType, Entity, FieldType, KeyGenerateType};
+    use crate::base::mapping::Mapping;
+    use crate::base::param::ParamValue;
+    use chrono::{DateTime, Local};
+
+    /// 生成器桩件：用例只走 `BaseSqlGenerator` 的默认实现，自增主键分支不需要
+    struct Gen;
+
+    impl BaseSqlGenerator for Gen {
+        fn gen_insert_and_get_id_sql<E>(&self, _: &E) -> (String, Vec<ParamValue>)
+        where
+            E: Entity,
+        {
+            unreachable!("批量插入用例不经过自增主键分支")
+        }
+    }
+
+    /// 大小写敏感生成器：`gen_case_sensitive` 加反引号，模拟 MySQL 口径
+    struct QuoteGen;
+
+    impl BaseSqlGenerator for QuoteGen {
+        fn gen_case_sensitive(&self, column: &str) -> String {
+            format!("`{}`", column)
+        }
+
+        fn gen_insert_and_get_id_sql<E>(&self, _: &E) -> (String, Vec<ParamValue>)
+        where
+            E: Entity,
+        {
+            unreachable!("批量插入用例不经过自增主键分支")
+        }
+    }
+
+    /// 三列最小实体（id / name / create_time）。`time_fill` 只能编进类型里：
+    /// `get_column_infos()` 是关联函数，读不到实例字段。
+    macro_rules! batch_entity {
+        ($name:ident, $time_fill:expr, $case_sensitive:expr) => {
+            struct $name {
+                id: Option<i64>,
+                name: Option<String>,
+                create_time: Option<DateTime<Local>>,
+            }
+
+            impl $name {
+                fn of(id: i64, name: Option<&str>) -> Self {
+                    Self {
+                        id: Some(id),
+                        name: name.map(str::to_string),
+                        create_time: None,
+                    }
+                }
+            }
+
+            impl Mapping for $name {
+                fn column_names() -> Vec<&'static str> {
+                    vec!["id", "name", "create_time"]
+                }
+
+                fn field_names() -> Vec<&'static str> {
+                    vec!["id", "name", "create_time"]
+                }
+
+                fn new() -> Self {
+                    Self { id: None, name: None, create_time: None }
+                }
+
+                fn get_value_by_field_name(&self, field_name: &str) -> ParamValue {
+                    self.get_value_by_column_name(field_name)
+                }
+
+                fn get_value_by_column_name(&self, column_name: &str) -> ParamValue {
+                    match column_name {
+                        "id" => self.id.map(ParamValue::from).unwrap_or(ParamValue::Null),
+                        "name" => self.name.clone().map(ParamValue::from).unwrap_or(ParamValue::Null),
+                        _ => self.create_time.clone().map(ParamValue::from).unwrap_or(ParamValue::Null),
+                    }
+                }
+
+                fn set_value_by_field_name(&mut self, _: &str, _: ParamValue) {
+                    unreachable!("SQL 生成侧只读值")
+                }
+
+                fn set_value_by_column_name(&mut self, _: &str, _: ParamValue) {
+                    unreachable!("SQL 生成侧只读值")
+                }
+            }
+
+            impl Entity for $name {
+                type K = i64;
+
+                fn is_case_sensitive() -> bool {
+                    $case_sensitive
+                }
+
+                fn key(&self) -> Self::K {
+                    self.id.unwrap_or_default()
+                }
+
+                fn key_name() -> &'static str {
+                    "id"
+                }
+
+                fn key_info() -> Option<ColumnInfo> {
+                    Some(ColumnInfo::new(
+                        "id",
+                        FieldType::I64,
+                        "id",
+                        ColumnType::BigInt,
+                        false,
+                        false,
+                        true,
+                        false,
+                        false,
+                        KeyGenerateType::None,
+                    ))
+                }
+
+                fn table_name() -> &'static str {
+                    "t_batch_row"
+                }
+
+                fn get_column_infos() -> Vec<ColumnInfo> {
+                    vec![
+                        ColumnInfo::new("id", FieldType::I64, "id", ColumnType::BigInt, false, false, true, false, false, KeyGenerateType::None),
+                        ColumnInfo::new("name", FieldType::String, "name", ColumnType::Varchar, false, false, false, false, false, KeyGenerateType::None),
+                        ColumnInfo::new("create_time", FieldType::DateTime, "create_time", ColumnType::DateTime, false, $time_fill, false, false, false, KeyGenerateType::None),
+                    ]
+                }
+            }
+        };
+    }
+
+    batch_entity!(PlainRow, false, false); // create_time 不自动填充 ⇒ 空列必须绑 NULL
+    batch_entity!(FilledRow, true, false); // create_time 走 fill_on_insert ⇒ 空值补当前时间
+    batch_entity!(CaseRow, false, true);   // is_case_sensitive = true ⇒ 列名需按库口径转义
+
+    /// 缺陷一：多行元组之间必须是逗号（旧实现用空格，MySQL 解析期直接 1064，整批一行不剩）
+    #[test]
+    fn insert_batch_separates_tuples_with_comma() {
+        let rows = vec![PlainRow::of(1, Some("a")), PlainRow::of(2, Some("b"))];
+        let (sql, params) = Gen.gen_insert_batch_sql(&rows);
+        assert_eq!(sql, "insert into t_batch_row(id,name,create_time) values (?,?,?),(?,?,?)");
+        assert!(!sql.contains(") ("), "多行元组之间不能用空格分隔");
+        assert_eq!(sql.matches('?').count(), params.len(), "占位符个数必须与绑定参数个数相等");
+    }
+
+    /// 缺陷二：任一列为空都要占一个位，否则参数个数少于占位符个数
+    #[test]
+    fn insert_batch_binds_null_for_empty_column() {
+        let rows = vec![PlainRow::of(1, Some("a")), PlainRow::of(2, None)];
+        let (sql, params) = Gen.gen_insert_batch_sql(&rows);
+        assert_eq!(params.len(), 2 * PlainRow::column_names().len());
+        assert_eq!(sql.matches('?').count(), params.len());
+        assert!(matches!(params[4], ParamValue::Null), "第二行的空 name 也要绑一个参数");
+    }
+
+    /// DateTime 且 `fill_on_insert` 的列：空值补当前时间，而不是 NULL（自动填充分支不能被上面改动带跑）
+    #[test]
+    fn insert_batch_fills_datetime_column_on_insert() {
+        let rows = vec![FilledRow::of(1, Some("a")), FilledRow::of(2, Some("b"))];
+        let (sql, params) = Gen.gen_insert_batch_sql(&rows);
+        assert_eq!(sql.matches('?').count(), params.len());
+        assert!(matches!(params[2], ParamValue::DateTime(_)), "create_time 空值应被自动填充");
+        assert!(matches!(params[5], ParamValue::DateTime(_)), "create_time 空值应被自动填充");
+    }
+
+    /// 单行不产生分隔符，旧实现侥幸语法正确：锁住形状，免得放宽后回退
+    #[test]
+    fn insert_batch_single_row_keeps_one_tuple() {
+        let rows = vec![PlainRow::of(7, Some("z"))];
+        let (sql, params) = Gen.gen_insert_batch_sql(&rows);
+        assert_eq!(sql, "insert into t_batch_row(id,name,create_time) values (?,?,?)");
+        assert_eq!(params.len(), 3);
+    }
+
+    /// 缺陷一（加固）：大小写敏感库下，批量插入的列名必须与单条/查询侧同口径转义，
+    /// 且列名与绑定参数同源 —— 占位符个数恒等于参数个数，不因稀疏行错位。
+    #[test]
+    fn insert_batch_quotes_columns_when_case_sensitive() {
+        let rows = vec![CaseRow::of(1, Some("a")), CaseRow::of(2, None)];
+        let (sql, params) = QuoteGen.gen_insert_batch_sql(&rows);
+        assert_eq!(
+            sql,
+            "insert into `t_batch_row`(`id`,`name`,`create_time`) values (?,?,?),(?,?,?)"
+        );
+        assert_eq!(sql.matches('?').count(), params.len(), "占位符个数必须与绑定参数个数相等");
     }
 }

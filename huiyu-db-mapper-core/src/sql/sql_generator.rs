@@ -158,7 +158,10 @@ pub trait BaseSqlGenerator{
             if column_info.is_primary_key {
                 continue;
             }
-            let value = e.get_value_by_column_name(self.transfer_case_sensitive_name::<E>(column_info.column_name).as_str());
+            // M58 建议1：反查用逻辑名（原始列名），下发用物理名（转义列名）——
+            // Mapping::get_value_by_column_name 的 match 臂由宏按原始列名生成，传转义串
+            // 会落 _ => Null，大小写敏感实体的 update 路径恒读到 NULL。
+            let value = e.get_value_by_column_name(column_info.column_name);
             if column_info.update_null || value.is_not_null(){
                 update_sql_parts.push(format!("{} = ?", self.transfer_case_sensitive_name::<E>(column_info.column_name)));
                 params.push(value);
@@ -201,7 +204,8 @@ pub trait QueryWrapperSqlGenerator : BaseSqlGenerator + PageSqlGenerator + Where
             if named_columns.contains(&column_info.column_name) {
                 continue;
             }
-            let value = e.get_value_by_column_name(self.transfer_case_sensitive_name::<E>(column_info.column_name).as_str());
+            // M58 建议1：反查用逻辑名（原始列名），下发用物理名（转义列名）
+            let value = e.get_value_by_column_name(column_info.column_name);
             // let value = e.get_value_by_column_name(self.transfer_column_name::<E>(column_info.column_name));
             if is_update_null || column_info.update_null || value.is_not_null() {
                 update_sql_parts.push(format!("{} = ?", self.transfer_case_sensitive_name::<E>(column_info.column_name)));
@@ -520,7 +524,16 @@ mod tests {
                     match column_name {
                         "id" => self.id.map(ParamValue::from).unwrap_or(ParamValue::Null),
                         "name" => self.name.clone().map(ParamValue::from).unwrap_or(ParamValue::Null),
-                        _ => self.create_time.clone().map(ParamValue::from).unwrap_or(ParamValue::Null),
+                        "create_time" => self.create_time.clone().map(ParamValue::from).unwrap_or(ParamValue::Null),
+                        // M58：宏生成的实现按原始列名匹配；若传入转义列名（`name` / "name" 等）
+                        // 则落此分支。修复取值口径后正常流程不会命中这里，命中即说明有调用点仍传转义串。
+                        _ => {
+                            debug_assert!(
+                                false,
+                                "stub: unrecognized column name \"{column_name}\" — should be the logical (original) name"
+                            );
+                            ParamValue::Null
+                        }
                     }
                 }
 
@@ -725,5 +738,49 @@ mod tests {
             "insert into `t_batch_row`(`id`,`name`,`create_time`) values (?,?,?),(?,?,?)"
         );
         assert_eq!(sql.matches('?').count(), params.len(), "占位符个数必须与绑定参数个数相等");
+    }
+
+    /// M58 建议2：大小写敏感实体的 `update_by_key` 必须能取到实体真值——
+    /// 修复前 `get_value_by_column_name("`name`")` 落 `_ => Null` → SET 为空 →
+    ///   拼出非法 SQL `` update `t_batch_row` set  where `id` = ? ``；
+    /// 修复后 `get_value_by_column_name("name")` 命中真值 → `` SET `name` = ? `` 正常。
+    #[test]
+    fn update_by_key_case_sensitive_binds_real_values_not_null() {
+        let row = CaseRow::of(1, Some("real_value"));
+        let (sql, params) = QuoteGen.gen_update_by_key_sql(&row);
+        // 修复前 SET 为空，此处必出现双空格 "set  where"
+        assert!(
+            !sql.contains("set  where"),
+            "M58：大小写敏感实体 update_by_key 的 SET 不得为空（修复前恒空导致非法 SQL）"
+        );
+        // SET 列名用转义物理名，与 insert / select 侧同口径
+        assert!(sql.contains("`name` = ?"), "SET 列名应使用转义后的物理名");
+        // 主键跳过，params[0] = name 列值（而非 NULL）
+        assert!(
+            matches!(&params[0], ParamValue::String(v) if v == "real_value"),
+            "参数应是实体真值，而不是因 lookup 失败而得到的 NULL"
+        );
+    }
+
+    /// M58 建议2：大小写敏感实体的 `gen_update_sql`（即 `update` / `update_with_null`）同样
+    /// 必须能取到真值，不得因 lookup 失败导致空 SET 而 `Err`。
+    /// 修复前：`update` 路径下稀疏实体全列 lookup 转义名 → Null → SET 空 → `Err`；
+    /// 修复后：`name = Some("real_value")` 的列正确进 SET。
+    #[test]
+    fn update_sql_case_sensitive_binds_real_values_not_null() {
+        let row = CaseRow::of(1, Some("real_value"));
+        let qw = QueryWrapper::<CaseRow>::new().eq("id", 1i64);
+        let result = QuoteGen.gen_update_sql(&row, &qw, false);
+        assert!(
+            result.is_ok(),
+            "M58：修复后大小写敏感实体的 update 不应 Err（修复前 SET 为空）"
+        );
+        let (sql, params) = result.unwrap();
+        // gen_update_sql 不跳过主键，params 顺序: [id, name, ...where_params]
+        assert!(sql.contains("`name` = ?"), "非空列应进 SET，列名使用转义物理名");
+        assert!(
+            matches!(&params[1], ParamValue::String(v) if v == "real_value"),
+            "name 参数应是实体真值（params[1]），修复前恒为 NULL"
+        );
     }
 }

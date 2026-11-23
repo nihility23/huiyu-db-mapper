@@ -106,6 +106,10 @@ fn init_oracle(){
 | notExistsSql | 使用 not exists 子查询 (not exists (select ...)) |
 | or_wrapper | 以 OR 逻辑包裹一组条件 |
 | and_wrapper | 以 AND 逻辑包裹一组条件 |
+| set | **update SET 侧**：本次调用把指定列写成指定值 |
+| set_null | **update SET 侧**：本次调用把指定列写成 NULL |
+| set_when | set 的条件版，condition 为 false 时不登记 |
+| set_null_when | set_null 的条件版 |
 ```aiignore
     let mut query_wrapper = QueryWrapper::<RoleEntity>::new();
     query_wrapper = query_wrapper.eq("id", 1);
@@ -125,6 +129,36 @@ fn init_oracle(){
 select id,role_name,role_code,description,sort_order,status,is_system,create_time,update_time from 
 t_role where id = ?  AND  role_name != ?  AND  status > ?  AND  status < ?  AND  (id = ?  OR  role_name = ?) order by status DESC
 ```
+
+#### SET 侧点名列：set / set_null
+
+`update(e, qw)` 只把 e 里**非 None** 的字段拼进 SET，`e.col = None` 的语义是「这一列我不提」，
+所以这条路**写不出 NULL**（误用症状是假成功：接口回成功、库里一个字没少）。
+想在某一次调用里把指定列清成 NULL，用 `set_null` 点名——粒度落在**调用**上，
+不像 `#[field(update_null = true)]` 那样是列的属性（一挂上就连坐该实体的所有写路径）：
+```aiignore
+    // 重新诊断：状态置 0、诊断四列写回 NULL，其余列一概不进 SET
+    // 不必先 select_by_key 读整行，也不必守主键
+    EcgCaseMapper::update(
+        &EcgCaseEntity::default(),
+        QueryWrapper::<EcgCaseEntity>::new()
+            .eq(EcgCaseEntity::ID, id)
+            .set(EcgCaseEntity::DIAG_STATUS, 0i8)
+            .set_null(EcgCaseEntity::DIAGNOSIS)
+            .set_null(EcgCaseEntity::DIAGNOSIS_DOCTOR)
+            .set_null(EcgCaseEntity::DIAGNOSIS_TIME)
+            .set_null(EcgCaseEntity::REPORT_PATH),
+    ).await?;
+```
+生成sql:
+```
+update t_ecg_case set diag_status = ?,diagnosis = ?,diagnosis_doctor = ?,diagnosis_time = ?,report_path = ? where id = ?
+```
+规则：
+- 点名列一律追加进 SET，且走与实体列同一套大小写敏感转义口径；
+- 点名列与实体侧同列时**以点名为准**（实体侧让位），不会拼出 `set a = ?, a = ?`；
+- 点名**不算 where 条件**：只点名不写条件依旧被拒（见「注意事项」）；
+- `set`/`set_null` 只被 update 消费，传给 `select` / `delete` 的 wrapper 里这一段被忽略。
 
 ## 宏
 
@@ -167,12 +201,17 @@ async fn select<'a>(query_wrapper: &QueryWrapper<'a, E>,) -> Result<Vec<E>, Data
 async fn select_one<'a>(query_wrapper: &QueryWrapper<'a, E>,) -> Result<Option<E>, DatabaseError>;
 
 // update $table_name set $column_name = ? where $column = ? ...
+// 只拼非 None 字段 ⇒ 写不出 NULL；要按调用粒度清列，在 query_wrapper 上用 set / set_null
 async fn update<'a>(e: &E, query_wrapper: &QueryWrapper<'a, E>,) -> Result<u64, DatabaseError>;
 
-// update $table_name set $column_name = ? where $column = ? ...
-async fn update_with_null<'a>(&self, e: &E, query_wrapper: &QueryWrapper<'a, E>,) -> Result<u64, DatabaseError>;
+// update $table_name set **全部列** = ? where $column = ? ...
+// 三条硬要求：1) SET 是实体全部列，传稀疏实体会把未填的列一并抹成 NULL，必须先读整行；
+// 2) 主键也在 SET 里，调用方必须自己保证 e.key() 非空，否则提交的是 id = NULL；
+// 3) query_wrapper 为空返回 Err（不会静默全表更新）
+async fn update_with_null<'a>(e: &E, query_wrapper: &QueryWrapper<'a, E>,) -> Result<u64, DatabaseError>;
 
 // delete from $table_name where $column = ? ...
+// query_wrapper 为空返回 Err（不会静默全表删除）
 async fn delete<'a>(query_wrapper: &QueryWrapper<'a, E>) -> Result<u64, DatabaseError>;
 ```
 
@@ -320,3 +359,6 @@ https://github.com/nihility23/huiyu-db-mapper/tree/master/huiyu-db-mapper-exampl
 #### 1.实体及映射成员必须Option包裹
 #### 2.事务宏必须返回Result<T,DatasourceError>，以确定是否回滚
 #### 3.必须有个名称为default的数据源，后期考虑优化，找不到对应名称使用第一个注册的数据源
+#### 4.update / delete 的 query_wrapper 为空时返回 Err，不再 panic，也不会退化成全表更新/删除
+#### 5.update 写不出 NULL（None 的列不进 SET）；按调用粒度清列用 query_wrapper.set_null(E::COL)
+#### 6.update_with_null 会把全部列（含主键）写进 SET，用错一次的后果是清掉一整行，优先用上面第 5 条

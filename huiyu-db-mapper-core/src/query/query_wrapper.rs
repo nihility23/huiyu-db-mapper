@@ -1,7 +1,7 @@
 use crate::base::entity::Entity;
 use crate::base::param::IntoParamValue;
 use std::marker::PhantomData;
-use crate::query::query::{Query, QueryItem, QueryItemNode};
+use crate::query::query::{Query, QueryItem, QueryItemNode, SetItem};
 use crate::query::query::QueryRelation::{And, Or};
 
 pub struct QueryWrapper<'a, E> where E: Entity{
@@ -135,6 +135,41 @@ impl <'a,E>QueryWrapper<'a, E>where E: Entity{
     pub fn not_null_when(self,condition: bool,column:&'a str)->Self{
         if !condition {return self;}
         self.not_null(column)
+    }
+
+    /// update 时把该列本次写成 NULL：粒度落在**这一次调用**上
+    ///
+    /// 与 `#[field(update_null = true)]` 的区别：后者是列的属性，一挂上就该实体的
+    /// 所有 `update` / `update_by_key` 路径都开始写这一列；本方法只影响带了该 wrapper 的那一次调用。
+    /// 与 `update_with_null` 的区别：后者把实体**全部列**（含主键）推进 SET，要先读整行；
+    /// 点名只需要传入稀疏实体，未点名的列根本不进 SET。
+    ///
+    /// ```text
+    /// // 把某行的诊断四列写回 NULL，不碰其它列
+    /// CaseMapper::update(&CaseEntity::default(),
+    ///     QueryWrapper::new().eq(CaseEntity::ID, id)
+    ///         .set_null(CaseEntity::DIAGNOSIS)
+    ///         .set_null(CaseEntity::DIAGNOSIS_DOCTOR)
+    ///         .set_null(CaseEntity::DIAGNOSIS_TIME)
+    ///         .set_null(CaseEntity::REPORT_PATH)).await?;
+    /// ```
+    pub fn set_null(self,column:&'a str)->Self{
+        self.add_set_item(SetItem::SetNull(column))
+    }
+
+    /// update 时把该列本次写成 `value`（即使实体对应字段为 None）；与实体同列时以点名为准
+    pub fn set(self,column:&'a str, value: impl IntoParamValue)->Self{
+        self.add_set_item(SetItem::Set(column,value.into_param_value()))
+    }
+
+    pub fn set_null_when(self,condition: bool,column:&'a str)->Self{
+        if !condition {return self;}
+        self.set_null(column)
+    }
+
+    pub fn set_when(self,condition: bool,column:&'a str, value: impl IntoParamValue)->Self{
+        if !condition {return self;}
+        self.set(column,value)
     }
 
     pub fn apply_sql_when(self, condition: bool,sql:&'a str, params: Vec<impl IntoParamValue>)->Self{
@@ -294,6 +329,11 @@ impl <'a,E>QueryWrapper<'a, E>where E: Entity{
 
     pub fn add_condition(mut self, query_item: QueryItem<'a>)->Self{
         self.query.query_group.query_item_nodes.push(QueryItemNode::Item(query_item));
+        self
+    }
+
+    pub fn add_set_item(mut self, set_item: SetItem<'a>)->Self{
+        self.query.set_items.push(set_item);
         self
     }
 

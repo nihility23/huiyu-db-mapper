@@ -29,6 +29,26 @@ pub enum QueryItem<'a> {
     NotExistsSql(&'a str, Vec<ParamValue>),
 }
 
+// update set 侧：按**调用**粒度点名的列
+// 只被 gen_update_sql 消费；select / delete 路径不看这一段，就像不看 select 列一样
+#[derive(Debug)]
+pub enum SetItem<'a> {
+    // 该列写成本次的值（与实体字段是否 None 无关）
+    Set(&'a str, ParamValue),
+    // 该列本次写成 NULL
+    SetNull(&'a str),
+}
+
+impl SetItem<'_> {
+    // 点名列的原始列名（与 ColumnInfo::column_name 同口径，未经大小写敏感转义）
+    pub fn column(&self) -> &'_ str {
+        match self {
+            SetItem::Set(column, _) => column,
+            SetItem::SetNull(column) => column,
+        }
+    }
+}
+
 // select 列
 pub enum SelectType<'a> {
     Select(Vec<&'a str>),
@@ -97,6 +117,8 @@ impl QueryItemGroup<'_> {
 
 pub struct Query<'a> {
     pub query_group: QueryItemGroup<'a>,
+    // update set 侧点名列；不参与 is_empty() 判定——where 是否为空只由 query_group 决定
+    pub set_items: Vec<SetItem<'a>>,
     pub select_include_columns: Vec<&'a str>,
     pub select_exclude_columns: Vec<&'a str>,
     pub order_by_types: Vec<(&'a str, bool)>,
@@ -111,6 +133,7 @@ impl Query<'_> {
     pub fn new() -> Self {
         Self {
             query_group: QueryItemGroup::new(),
+            set_items: Vec::new(),
             select_include_columns: Vec::new(),
             select_exclude_columns: Vec::new(),
             order_by_types: Vec::new(),
@@ -121,6 +144,7 @@ impl Query<'_> {
 
     pub fn clear(&mut self) {
         self.query_group.clear();
+        self.set_items.clear();
         self.select_include_columns.clear();
         self.select_exclude_columns.clear();
         self.order_by_types.clear();

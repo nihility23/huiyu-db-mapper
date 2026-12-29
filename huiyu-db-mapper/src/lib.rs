@@ -14,3 +14,7 @@ pub use huiyu_db_mapper_oracle;
 pub use huiyu_db_mapper_oracle11g;
 #[cfg(feature = "dameng")]
 pub use huiyu_db_mapper_dameng;
+#[cfg(feature = "kingbase")]
+pub use huiyu_db_mapper_kingbase;
+#[cfg(feature = "gaussdb")]
+pub use huiyu_db_mapper_gaussdb;

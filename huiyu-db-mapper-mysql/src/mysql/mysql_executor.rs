@@ -88,12 +88,24 @@ impl Executor for MysqlSqlExecutor {
             vec.push(param_value_to_value(param)?);
         }
         let sql = sql.to_string();
+        // 影响行数只写在 OK 包里：先认出 DML，取不到行时才去读 affected_rows
+        let upper = sql.trim_start().to_ascii_uppercase();
+        let is_dml = ["INSERT", "UPDATE", "DELETE", "REPLACE"]
+            .iter()
+            .any(|head| upper.starts_with(head));
         let mut conn = conn.lock().await;
         let res:Option<Value> = conn.exec_first(sql, Params::Positional(vec)).map_err(|e| DatabaseError::ConvertError(e.to_string())).await?;
-        if res.is_none() {
-            return Ok(0);
+        if let Some(value) = res {
+            // 有结果集：沿用旧语义，取第一行第一列
+            return Ok(value_to_param_value(value)?.into());
         }
-        Ok(value_to_param_value(res.unwrap())?.into())
+        if is_dml {
+            // DML 没有结果集：旧实现在这里恒返 0，update / delete / insert_batch 的条数一直不可信
+            Ok(conn.affected_rows())
+        } else {
+            // 返回空集的 SELECT 等：affected_rows 读到的可能是上一条语句残留的 OK 包，照旧给 0
+            Ok(0)
+        }
     }
 
 

@@ -22,6 +22,8 @@ huiyu-db-mapper-mysql={workspace = true, optional = true}
 huiyu-db-mapper-oracle={workspace = true, optional = true}
 huiyu-db-mapper-oracle11g={workspace = true, optional = true}
 huiyu-db-mapper-dameng={workspace = true, optional = true}
+huiyu-db-mapper-kingbase={workspace = true, optional = true}
+huiyu-db-mapper-gaussdb={workspace = true, optional = true}
 
 uuid = {workspace = true}
 tokio = { workspace = true }
@@ -36,3 +38,5 @@ mysql = ["huiyu-db-mapper-mysql"]
 oracle = ["huiyu-db-mapper-oracle"]
 oracle11g = ["huiyu-db-mapper-oracle11g"]
 dameng= ["huiyu-db-mapper-dameng"]
+kingbase = ["huiyu-db-mapper-kingbase"]
+gaussdb = ["huiyu-db-mapper-gaussdb"]

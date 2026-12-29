@@ -2,7 +2,7 @@ use huiyu_db_mapper_core::base::error::DatabaseError;
 use huiyu_db_mapper_core::base::param::ParamValue;
 use huiyu_db_mapper_core::pool::datasource::get_datasource_name;
 use huiyu_db_mapper_core::pool::db_manager::DbManager;
-use huiyu_db_mapper_core::sql::executor::{Executor, RowType};
+use huiyu_db_mapper_core::sql::executor::{Executor, PlaceholderStyle, RowType};
 use huiyu_db_mapper_core::util::time_util;
 use huiyu_db_mapper_core::with_conn_scope;
 use std::sync::Arc;
@@ -51,6 +51,12 @@ impl Executor for OracleSqlExecutor {
     type Row<'a> = OracleRow;
     type Conn = Object;
 
+    // §27 建议 2：占位符翻译已收敛到 core（exec_basic / query_basic 统一执行），
+    // 方言只需声明风格，不再各自手抄 replacen 循环。
+    fn placeholder_style(&self) -> PlaceholderStyle {
+        PlaceholderStyle::OraclePositional
+    }
+
 
     async fn query<T, R, F, Q>(&self, conn: Arc<Mutex<Self::Conn>>, sql: &str, params: &Vec<ParamValue>, mapper: F, processor: Q) -> Result<R, DatabaseError>
     where
@@ -59,13 +65,13 @@ impl Executor for OracleSqlExecutor {
         F: for<'a> Fn(&Self::Row<'a>) -> Result<T, DatabaseError> + Send + 'static,
         Q: FnOnce(Vec<T>) -> Result<R, DatabaseError> + Send + 'static
     {
-        let sql = sql.to_string();
+        // 占位符翻译已收敛到 core（§27 建议 2）：exec_basic / query_basic 下发前统一翻译
         let params = params.clone();
         let conn = conn.lock().await;
             let param_refs = ParamValueWrapper::convert_param_values(&params)?;
             let to_sql_values = param_refs.iter().map(|x| x.as_sql_param()).collect::<Result<Vec<_>, DatabaseError>>()?;
 
-            let rows = conn.query(sql.as_str(),&*to_sql_values).await.map_err(|e| DatabaseError::ExecuteError(format!("Failed to execute query: {:?}", e)))?;
+            let rows = conn.query(sql,&*to_sql_values).await.map_err(|e| DatabaseError::ExecuteError(format!("Failed to execute query: {:?}", e)))?;
             let mut results = Vec::new();
             for row in rows{
                 results.push(mapper(&OracleRow(row)).map_err(|e| DatabaseError::RowConvertError(format!("Failed to map row: {:?}", e)))?);
@@ -74,12 +80,12 @@ impl Executor for OracleSqlExecutor {
         }
 
     async fn execute(&self, conn: Arc<Mutex<Self::Conn>>, sql: &str, params: &Vec<ParamValue>) -> Result<u64, DatabaseError> {
-        let sql = sql.to_string();
+        // 占位符翻译已收敛到 core（§27 建议 2）：exec_basic / query_basic 下发前统一翻译
         let params = params.clone();
         let conn = conn.lock().await;
         let param_refs = ParamValueWrapper::convert_param_values(&params)?;
         let to_sql_values = param_refs.iter().map(|x| x.as_sql_param()).collect::<Result<Vec<_>, DatabaseError>>()?;
-        let res = conn.execute(sql.as_str(), &*to_sql_values).await.map_err(|e| DatabaseError::ExecuteError(format!("Failed to execute statement: {:?}", e)))?;
+        let res = conn.execute(sql, &*to_sql_values).await.map_err(|e| DatabaseError::ExecuteError(format!("Failed to execute statement: {:?}", e)))?;
         let row = res.first().ok_or(DatabaseError::ExecuteError("No rows returned".to_string()))?;
         Ok(row.get(0).unwrap().as_i64().unwrap() as u64)
     }

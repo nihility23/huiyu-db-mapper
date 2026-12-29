@@ -58,9 +58,14 @@ where
         }).await
     }
 
-    // update $table_name set $column_name = ? where id = ?
+    /// update $table_name set $column_name = ? where id = ?
+    ///
+    /// 只把非 None 列写进 SET（主键不进 SET、只当条件）⇒ `e.col = None` 的语义是「这一列我不提」，
+    /// 这条路写不出 NULL，误用症状是**假成功**（接口回成功、库里一个字没少）。
+    /// 要清列：用 `update` + `QueryWrapper::set_null(E::COL)` 按调用粒度点名，或给列挂
+    /// `#[field(update_null = true)]`（后者是列属性，会连坐该实体的所有写路径）。
     async fn update_by_key(e: &E) -> Result<u64, DatabaseError> {
-        Self::exec::< _,_,_,_, u64>(|db_type: DbType|{
+        Self::exec::< _,_,_, _, u64>(|db_type: DbType|{
             let (sql, param_vec) = <DbType as Into<DbTypeWrapper>>::into(db_type).gen_update_by_key_sql::<E>(&e);
             (db_type,sql,param_vec)
         },async |(db_type,sql,param_vec)|{
@@ -175,39 +180,61 @@ where
 
     }
 
-    // update $table_name set $column_name = ? where $column = ? ...
+    /// update $table_name set $column_name = ? where $column = ? ...
+    ///
+    /// SET 只取**非 None** 字段 ⇒ `None` 的语义是「这一列我不提」，因此本方法**写不出 NULL**。
+    /// 要在某一次调用里把指定列清成 NULL，用 `query_wrapper.set_null(E::COL)` 点名（粒度落在调用上，
+    /// 不连坐同一实体的其它写路径）；`set(E::COL, value)` 同理可只写指定列的指定值。
+    /// where 为空（wrapper 没带任何条件）返回 `Err`，不会退化成全表更新。
     async fn update<'a>(
         e: &E,
         query_wrapper: &QueryWrapper<'a, E>,
     ) -> Result<u64, DatabaseError> {
 
         Self::exec::<  _,_,_, _, u64>(|db_type: DbType|{
-            let (sql, param_vec) = <DbType as Into<DbTypeWrapper>>::into(db_type).gen_update_sql::<E>(&e, query_wrapper, false);
-            (db_type,sql,param_vec)
-        },async |(db_type,sql,param_vec)|{
+            let sql = <DbType as Into<DbTypeWrapper>>::into(db_type).gen_update_sql::<E>(e, query_wrapper, false);
+            (db_type,sql)
+        },async |(db_type,sql)|{
+            let (sql, param_vec) = sql?;
             <DbType as Into<DbTypeWrapper>>::into(db_type).update(sql.as_str(),&param_vec).await
         }).await
     }
 
+    /// update $table_name set **全部列** = ? where $column = ? ...
+    ///
+    /// 与 [`BaseMapper::update`] 的分工：`update` 跳过 None（所以写不出 NULL），本方法把 None 直接写成 NULL。
+    ///
+    /// 三条硬要求，用错一次的后果是清掉一整行：
+    /// 1. SET 是实体的**全部列**，不是本次点名的几列 ⇒ 传入稀疏实体会把未填的列一并抹成 NULL；
+    ///    要清列必须先把整行读回来（`select_by_key` / `select_one`）再改，代价是一个读-改-写的并发覆盖窗口。
+    /// 2. **主键也在 SET 里**（本路径不跳过 `is_primary_key`）⇒ 调用方必须自己保证 `e.key()` 非空，
+    ///    否则提交的就是 `id = NULL`。
+    /// 3. where 取自 `query_wrapper`，**空 wrapper 不再 panic**（旧实现在此 `.unwrap()`），返回 `Err`。
+    ///
+    /// 只想清某几列时优先用 `update` + `query_wrapper.set_null(E::COL)` 点名：既不必读整行、
+    /// 也不必守主键，并发覆盖窗口同时消失。
     async fn update_with_null<'a>(
-        &self,
         e: &E,
         query_wrapper: &QueryWrapper<'a, E>,
     ) -> Result<u64, DatabaseError> {
         Self::exec::<  _,_,_, _, u64>(|db_type: DbType|{
-            let (sql, param_vec) = <DbType as Into<DbTypeWrapper>>::into(db_type).gen_update_sql::<E>(e, query_wrapper, true);
-            (db_type,sql,param_vec)
-        },async |(db_type,sql,param_vec)|{
+            let sql = <DbType as Into<DbTypeWrapper>>::into(db_type).gen_update_sql::<E>(e, query_wrapper, true);
+            (db_type,sql)
+        },async |(db_type,sql)|{
+            let (sql, param_vec) = sql?;
             <DbType as Into<DbTypeWrapper>>::into(db_type).update(sql.as_str(),&param_vec).await
         }).await
     }
 
-    // delete from $table_name where $column = ? ...
+    /// delete from $table_name where $column = ? ...
+    ///
+    /// where 为空（wrapper 没带任何条件）返回 `Err`，不会退化成全表删除。
     async fn delete<'a>(query_wrapper: &QueryWrapper<'a, E>) -> Result<u64, DatabaseError> {
         Self::exec::<  _,_,_, _, u64>(|db_type: DbType|{
-            let (sql, param_vec) = <DbType as Into<DbTypeWrapper>>::into(db_type).gen_delete_sql::<E>(query_wrapper);
-            (db_type,sql,param_vec)
-        },async |(db_type,sql,param_vec)|{
+            let sql = <DbType as Into<DbTypeWrapper>>::into(db_type).gen_delete_sql::<E>(query_wrapper);
+            (db_type,sql)
+        },async |(db_type,sql)|{
+            let (sql, param_vec) = sql?;
             <DbType as Into<DbTypeWrapper>>::into(db_type).delete(sql.as_str(),&param_vec).await
         }).await
     }

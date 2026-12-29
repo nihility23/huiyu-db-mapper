@@ -1,0 +1,28 @@
+[package]
+name = "huiyu-db-mapper-gaussdb"
+version = {workspace = true}
+edition = {workspace = true}
+authors = {workspace = true}
+build = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+description = {workspace = true}
+readme = {workspace = true}
+keywords = {workspace = true}
+license = { workspace = true }
+repository = {workspace = true}
+
+[dependencies]
+huiyu-db-mapper-core = {workspace = true}
+tokio = { workspace = true}
+deadpool = { workspace = true, features = ["rt_tokio_1"] }
+deadpool-sync = { workspace = true }
+chrono = {workspace = true}
+tracing = {workspace = true}
+bytes = {workspace = true}
+rust_decimal = {workspace = true}
+
+### GaussDB / openGauss official native driver: https://github.com/HuaweiCloudDeveloper/gaussdb-rust
+tokio-gaussdb = { workspace = true }

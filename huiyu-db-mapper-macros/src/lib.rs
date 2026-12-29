@@ -191,14 +191,29 @@ pub fn derive_mapping(input: TokenStream) -> TokenStream {
             fn get_value_by_field_name(&self, field_name: &str) -> huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue {
                 match field_name {
                     #(#get_value_by_field_arms)*
-                    _ => huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue::Null,
+                    // M58 建议3：未识别字段名不应静默吐 NULL，debug 下报警便于尽早发现调用口径错误
+                    _ => {
+                        debug_assert!(
+                            false,
+                            "get_value_by_field_name: unrecognized field name \"{}\", returning Null", field_name
+                        );
+                        huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue::Null
+                    }
                 }
             }
 
             fn get_value_by_column_name(&self, column_name: &str) -> huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue {
                 match column_name {
                     #(#get_value_by_column_arms)*
-                    _ => huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue::Null,
+                    // M58 建议3：本缺陷正是被这个静默 NULL 吐兗使大小写敏感实体的
+                    // update 路径恒读 NULL。未识别列名在 debug 构建下报警，便于定位传参口径错误。
+                    _ => {
+                        debug_assert!(
+                            false,
+                            "get_value_by_column_name: unrecognized column name \"{}\", returning Null", column_name
+                        );
+                        huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue::Null
+                    }
                 }
             }
 
@@ -366,14 +381,29 @@ pub fn derive_entity(input: TokenStream) -> TokenStream {
             fn get_value_by_field_name(&self, field_name: &str) -> huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue {
                 match field_name {
                     #(#get_value_by_field_arms)*
-                    _ => huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue::Null,
+                    // M58 建议3：未识别字段名不应静默吐 NULL
+                    _ => {
+                        debug_assert!(
+                            false,
+                            "get_value_by_field_name: unrecognized field name \"{}\", returning Null", field_name
+                        );
+                        huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue::Null
+                    }
                 }
             }
 
             fn get_value_by_column_name(&self, column_name: &str) -> huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue {
                 match column_name {
                     #(#get_value_by_column_arms)*
-                    _ => huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue::Null,
+                    // M58 建议3：未识别列名（常见于传入转义后的物理名如 `col`）在 debug 构建下报警，
+                    // 帮助定位调用方口径错误；release 仍返回 NULL 保持兼容。
+                    _ => {
+                        debug_assert!(
+                            false,
+                            "get_value_by_column_name: unrecognized column name \"{}\", returning Null", column_name
+                        );
+                        huiyu_db_mapper::huiyu_db_mapper_core::base::param::ParamValue::Null
+                    }
                 }
             }
 

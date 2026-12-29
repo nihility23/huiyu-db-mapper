@@ -5,10 +5,12 @@ use huiyu_db_mapper::huiyu_db_mapper_core::base::db_type::DbType;
 pub fn init_dbs(){
     // init_postgres();
     // init_mysql();
-    // init_sqlite();
+    init_sqlite();
     // init_oracle();
-    init_oracle11g();
+    // init_oracle11g();
     // init_dameng();
+    // init_kingbase();
+    // init_gaussdb();
 }
 
 fn init_postgres(){
@@ -37,7 +39,7 @@ fn init_sqlite(){
     let db_config_sqlite = DbConfig::new(
         DbType::Sqlite,
         "sqlite".to_string(),
-        Some("E:\\test\\dbname.db".to_string()),
+        Some("E:\\test\\huiyu.db".to_string()),
         None,
         None
     );
@@ -48,8 +50,8 @@ fn init_oracle(){
     println!("init oracle");
     let db_config_oracle = DbConfig::new(DbType::Oracle,
                                         "oracle".to_string(),
-                                        Some("localhost:1521/orcl".to_string()),
-                                        Some("user".to_string()),Some("password".to_string()),
+                                        Some("10.30.4.6:1521/his".to_string()),
+                                        Some("xindian".to_string()),Some("1qaz!QAZ".to_string()),
     );
     DbTypeWrapper::register_dbs(vec![db_config_oracle]).expect("Failed to register db");
 }
@@ -68,8 +70,32 @@ fn init_dameng(){
     println!("init dameng");
     let db_config_dameng = DbConfig::new(DbType::Dameng,
                                         "dameng".to_string(),
-                                        Some("dm://localhost:5234?schema=MEDILINK&useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai".to_string()),
-                                        Some("user".to_string()),Some("password".to_string()),
+                                        Some("dm://10.150.1.88:5234?schema=MEDILINK&useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai".to_string()),
+                                        Some("medilink".to_string()),Some("Hifly@2026".to_string()),
     );
     DbTypeWrapper::register_dbs(vec![db_config_dameng]).expect("Failed to register db");
+}
+
+fn init_kingbase(){
+    println!("init kingbase");
+    // kingbase://user:pwd@localhost:54321/dbname?sslmode=disable
+    let db_config_kingbase = DbConfig::new(DbType::Kingbase,
+                                          "kingbase".to_string(),
+                                          Some("kingbase://system:kingbase@localhost:54321/test?sslmode=disable".to_string()),
+                                          None,
+                                          None,
+    );
+    DbTypeWrapper::register_dbs(vec![db_config_kingbase]).expect("Failed to register db");
+}
+
+fn init_gaussdb(){
+    println!("init gaussdb");
+    // gaussdb://user:pwd@localhost:5433/dbname?sslmode=disable
+    let db_config_gaussdb = DbConfig::new(DbType::Gaussdb,
+                                          "gaussdb".to_string(),
+                                          Some("gaussdb://gaussdb:Gaussdb%40123@localhost:5433/postgres?sslmode=disable".to_string()),
+                                          None,
+                                          None,
+    );
+    DbTypeWrapper::register_dbs(vec![db_config_gaussdb]).expect("Failed to register db");
 }

@@ -2,7 +2,7 @@ use huiyu_db_mapper_core::base::error::DatabaseError;
 use huiyu_db_mapper_core::base::param::ParamValue;
 use huiyu_db_mapper_core::pool::datasource::get_datasource_name;
 use huiyu_db_mapper_core::pool::db_manager::DbManager;
-use huiyu_db_mapper_core::sql::executor::{Executor, RowType};
+use huiyu_db_mapper_core::sql::executor::{Executor, PlaceholderStyle, RowType};
 use huiyu_db_mapper_core::util::time_util;
 use huiyu_db_mapper_core::with_conn_scope;
 use std::sync::Arc;
@@ -76,6 +76,11 @@ impl Executor for Oracle11gSqlExecutor {
     type Row<'a> = OracleRow;
     type Conn = PooledConnection<OracleConnectionManager>;
 
+    // §27 建议 2：占位符翻译已收敛到 core，方言只需声明风格。
+    fn placeholder_style(&self) -> PlaceholderStyle {
+        PlaceholderStyle::OraclePositional
+    }
+
 
     async fn query<T, R, F, Q>(&self, conn: Arc<Mutex<Self::Conn>>, sql: &str, params: &Vec<ParamValue>, mapper: F, processor: Q) -> Result<R, DatabaseError>
     where
@@ -84,10 +89,8 @@ impl Executor for Oracle11gSqlExecutor {
         F: for<'a> Fn(&Self::Row<'a>) -> Result<T, DatabaseError> + Send + 'static,
         Q: FnOnce(Vec<T>) -> Result<R, DatabaseError> + Send + 'static
     {
-        let mut str = sql.to_string();
-        for i in 0..params.len() {
-            str = str.replacen("?", &format!(":{}", i+1), 1);
-        }
+        // 占位符翻译已收敛到 core（§27 建议 2）：exec_basic / query_basic 下发前统一翻译
+        let str = self.placeholder_style().translate(sql, params.len());
         warn!("oracle11g sql : {}", str);
 
         let params = params.clone();
@@ -105,10 +108,8 @@ impl Executor for Oracle11gSqlExecutor {
         }
 
     async fn execute(&self, conn: Arc<Mutex<Self::Conn>>, sql: &str, params: &Vec<ParamValue>) -> Result<u64, DatabaseError> {
-        let mut str = sql.to_string();
-        for i in 0..params.len() {
-            str = str.replacen("?", &format!(":{}", i+1), 1);
-        }
+        // 占位符翻译已收敛到 core（§27 建议 2）：exec_basic / query_basic 下发前统一翻译
+        let str = self.placeholder_style().translate(sql, params.len());
         warn!("oracle11g sql : {}", str);
 
         let params = params.clone();

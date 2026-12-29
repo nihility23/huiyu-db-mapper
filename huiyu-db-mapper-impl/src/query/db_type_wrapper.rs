@@ -15,6 +15,18 @@ use huiyu_db_mapper_dameng::dameng::dameng_executor::DAMENG_SQL_EXECUTOR;
 use huiyu_db_mapper_dameng::dameng::dameng_register::DAMENG_DB_REGISTER;
 #[cfg(feature = "dameng")]
 use huiyu_db_mapper_dameng::dameng::dameng_sql_generator::DAMENG_SQL_GENERATOR;
+#[cfg(feature = "kingbase")]
+use huiyu_db_mapper_kingbase::kingbase::kingbase_executor::KINGBASE_SQL_EXECUTOR;
+#[cfg(feature = "kingbase")]
+use huiyu_db_mapper_kingbase::kingbase::kingbase_register::KINGBASE_DB_REGISTER;
+#[cfg(feature = "kingbase")]
+use huiyu_db_mapper_kingbase::kingbase::kingbase_sql_generator::KINGBASE_SQL_GENERATOR;
+#[cfg(feature = "gaussdb")]
+use huiyu_db_mapper_gaussdb::gaussdb::gaussdb_executor::GAUSSDB_SQL_EXECUTOR;
+#[cfg(feature = "gaussdb")]
+use huiyu_db_mapper_gaussdb::gaussdb::gaussdb_register::GAUSSDB_DB_REGISTER;
+#[cfg(feature = "gaussdb")]
+use huiyu_db_mapper_gaussdb::gaussdb::gaussdb_sql_generator::GAUSSDB_SQL_GENERATOR;
 #[cfg(feature = "mysql")]
 use huiyu_db_mapper_mysql::mysql::mysql_executor::MYSQL_SQL_EXECUTOR;
 #[cfg(feature = "mysql")]
@@ -66,6 +78,10 @@ macro_rules! impl_db_method_generic {
                 DbType::Sqlite => SQLITE_SQL_GENERATOR.$method($($param),*),
                 #[cfg(feature = "dameng")]
                 DbType::Dameng => DAMENG_SQL_GENERATOR.$method($($param),*),
+                #[cfg(feature = "kingbase")]
+                DbType::Kingbase => KINGBASE_SQL_GENERATOR.$method($($param),*),
+                #[cfg(feature = "gaussdb")]
+                DbType::Gaussdb => GAUSSDB_SQL_GENERATOR.$method($($param),*),
                 _ => {panic!()}
             }
         }
@@ -88,6 +104,10 @@ macro_rules! impl_db_method_generic {
                 DbType::Sqlite => SQLITE_SQL_GENERATOR.$method($($param),*),
                 #[cfg(feature = "dameng")]
                 DbType::Dameng => DAMENG_SQL_GENERATOR.$method($($param),*),
+                #[cfg(feature = "kingbase")]
+                DbType::Kingbase => KINGBASE_SQL_GENERATOR.$method($($param),*),
+                #[cfg(feature = "gaussdb")]
+                DbType::Gaussdb => GAUSSDB_SQL_GENERATOR.$method($($param),*),
                 _ => {panic!()}
             }
         }
@@ -111,6 +131,10 @@ macro_rules! impl_db_method_generic {
                 DbType::Sqlite => SQLITE_SQL_GENERATOR.$method($($param),*),
                 #[cfg(feature = "dameng")]
                 DbType::Dameng => DAMENG_SQL_GENERATOR.$method($($param),*),
+                #[cfg(feature = "kingbase")]
+                DbType::Kingbase => KINGBASE_SQL_GENERATOR.$method($($param),*),
+                #[cfg(feature = "gaussdb")]
+                DbType::Gaussdb => GAUSSDB_SQL_GENERATOR.$method($($param),*),
                 _ => {panic!()}
             }
         }
@@ -132,6 +156,10 @@ macro_rules! impl_db_method_generic {
                 DbType::Sqlite => SQLITE_SQL_GENERATOR.$method($($param),*),
                 #[cfg(feature = "dameng")]
                 DbType::Dameng => DAMENG_SQL_GENERATOR.$method($($param),*),
+                #[cfg(feature = "kingbase")]
+                DbType::Kingbase => KINGBASE_SQL_GENERATOR.$method($($param),*),
+                #[cfg(feature = "gaussdb")]
+                DbType::Gaussdb => GAUSSDB_SQL_GENERATOR.$method($($param),*),
                 _=>{panic!()}
             }
         }
@@ -183,6 +211,10 @@ macro_rules! impl_executor_methods {
             DbType::Postgres => POSTGRES_SQL_EXECUTOR.$method($($arg),*).await,
             #[cfg(feature = "dameng")]
             DbType::Dameng => DAMENG_SQL_EXECUTOR.$method($($arg),*).await,
+            #[cfg(feature = "kingbase")]
+            DbType::Kingbase => KINGBASE_SQL_EXECUTOR.$method($($arg),*).await,
+            #[cfg(feature = "gaussdb")]
+            DbType::Gaussdb => GAUSSDB_SQL_EXECUTOR.$method($($arg),*).await,
             _ => {panic!()},
         }
     };
@@ -202,6 +234,10 @@ macro_rules! impl_executor_methods {
             DbType::Postgres => POSTGRES_SQL_EXECUTOR.$method::<$($gen),*>($($arg),*).await,
             #[cfg(feature = "dameng")]
             DbType::Dameng => DAMENG_SQL_EXECUTOR.$method::<$($gen),*>($($arg),*).await,
+            #[cfg(feature = "kingbase")]
+            DbType::Kingbase => KINGBASE_SQL_EXECUTOR.$method::<$($gen),*>($($arg),*).await,
+            #[cfg(feature = "gaussdb")]
+            DbType::Gaussdb => GAUSSDB_SQL_EXECUTOR.$method::<$($gen),*>($($arg),*).await,
             _ => {panic!()},
         }
     };
@@ -336,6 +372,10 @@ impl DbRegister for DbTypeWrapper {
             DbType::Postgres => POSTGRES_DB_REGISTER.register_db(config),
             #[cfg(feature = "dameng")]
             DbType::Dameng => DAMENG_DB_REGISTER.register_db(config),
+            #[cfg(feature = "kingbase")]
+            DbType::Kingbase => KINGBASE_DB_REGISTER.register_db(config),
+            #[cfg(feature = "gaussdb")]
+            DbType::Gaussdb => GAUSSDB_DB_REGISTER.register_db(config),
             _ => {panic!()},
         }
     }

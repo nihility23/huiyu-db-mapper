@@ -1203,6 +1203,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "gaussdb-protocol"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1508dd7a136ea126f2418af8d1db2ba87b2341a4acfd8f7e7ebad04ed96f4e96"
+dependencies = [
+ "base64",
+ "byteorder",
+ "bytes",
+ "fallible-iterator 0.2.0",
+ "hex",
+ "hmac 0.12.1",
+ "md-5 0.10.6",
+ "memchr",
+ "pbkdf2",
+ "rand 0.9.5",
+ "sha1 0.10.7",
+ "sha2 0.10.9",
+ "stringprep",
+]
+
+[[package]]
+name = "gaussdb-types"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f5cdc4bb67ba30e52534ea8afc5440d7667211a420b86d02a2b4badcbe67731f"
+dependencies = [
+ "bytes",
+ "chrono",
+ "fallible-iterator 0.2.0",
+ "gaussdb-protocol",
+]
+
+[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1372,11 +1405,13 @@ checksum = "df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9"
 
 [[package]]
 name = "huiyu-db-mapper"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "huiyu-db-mapper-core",
  "huiyu-db-mapper-dameng",
+ "huiyu-db-mapper-gaussdb",
  "huiyu-db-mapper-impl",
+ "huiyu-db-mapper-kingbase",
  "huiyu-db-mapper-macros",
  "huiyu-db-mapper-mysql",
  "huiyu-db-mapper-oracle",
@@ -1387,7 +1422,7 @@ dependencies = [
 
 [[package]]
 name = "huiyu-db-mapper-core"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "chrono",
  "dashmap",
@@ -1402,7 +1437,7 @@ dependencies = [
 
 [[package]]
 name = "huiyu-db-mapper-dameng"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "chrono",
  "dameng_rust_sdk",
@@ -1415,7 +1450,7 @@ dependencies = [
 
 [[package]]
 name = "huiyu-db-mapper-example"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "actix-web",
  "chrono",
@@ -1439,12 +1474,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "huiyu-db-mapper-gaussdb"
+version = "0.1.5"
+dependencies = [
+ "bytes",
+ "chrono",
+ "deadpool 0.13.0",
+ "deadpool-sync",
+ "huiyu-db-mapper-core",
+ "rust_decimal",
+ "tokio",
+ "tokio-gaussdb",
+ "tracing",
+]
+
+[[package]]
 name = "huiyu-db-mapper-impl"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "futures-util",
  "huiyu-db-mapper-core",
  "huiyu-db-mapper-dameng",
+ "huiyu-db-mapper-gaussdb",
+ "huiyu-db-mapper-kingbase",
  "huiyu-db-mapper-mysql",
  "huiyu-db-mapper-oracle",
  "huiyu-db-mapper-oracle11g",
@@ -1456,8 +1508,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "huiyu-db-mapper-kingbase"
+version = "0.1.5"
+dependencies = [
+ "bytes",
+ "chrono",
+ "deadpool 0.13.0",
+ "deadpool-sync",
+ "huiyu-db-mapper-core",
+ "rust_decimal",
+ "tokio",
+ "tokio-kingbase",
+ "tracing",
+]
+
+[[package]]
 name = "huiyu-db-mapper-macros"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1466,7 +1533,7 @@ dependencies = [
 
 [[package]]
 name = "huiyu-db-mapper-mysql"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "chrono",
  "futures-util",
@@ -1478,7 +1545,7 @@ dependencies = [
 
 [[package]]
 name = "huiyu-db-mapper-oracle"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "chrono",
  "deadpool-oracle",
@@ -1490,7 +1557,7 @@ dependencies = [
 
 [[package]]
 name = "huiyu-db-mapper-oracle11g"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "chrono",
  "huiyu-db-mapper-core",
@@ -1504,7 +1571,7 @@ dependencies = [
 
 [[package]]
 name = "huiyu-db-mapper-postgres"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "chrono",
  "deadpool 0.13.0",
@@ -1520,7 +1587,7 @@ dependencies = [
 
 [[package]]
 name = "huiyu-db-mapper-sqlite"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "deadpool-sqlite",
  "huiyu-db-mapper-core",
@@ -1790,6 +1857,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4ee7893dab2e44ae5f9d0173f26ff4aa327c10b01b06a72b52dd9405b628640d"
 dependencies = [
  "indexmap",
+]
+
+[[package]]
+name = "kingbase-protocol"
+version = "0.1.0"
+source = "git+https://github.com/king-db/rust-kingbase.git?branch=main#aec878c12a1ddaa01976ec785c22e379433fbc0d"
+dependencies = [
+ "base64",
+ "byteorder",
+ "bytes",
+ "fallible-iterator 0.2.0",
+ "hmac 0.13.0",
+ "md-5 0.11.0",
+ "memchr",
+ "rand 0.10.2",
+ "sha2 0.11.0",
+ "stringprep",
+]
+
+[[package]]
+name = "kingbase-types"
+version = "0.1.0"
+source = "git+https://github.com/king-db/rust-kingbase.git?branch=main#aec878c12a1ddaa01976ec785c22e379433fbc0d"
+dependencies = [
+ "bytes",
+ "chrono",
+ "fallible-iterator 0.2.0",
+ "kingbase-protocol",
+ "rust_decimal",
 ]
 
 [[package]]
@@ -2120,6 +2216,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee6cda3051665f1fb8d9e08fc35c96d5a244fb1be711a03b71118828afc9a873"
 dependencies = [
  "jni-sys 0.3.1",
+]
+
+[[package]]
+name = "network-interface"
+version = "2.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ddcb8865ad3d9950f22f42ffa0ef0aecbfbf191867b3122413602b0a360b2a6"
+dependencies = [
+ "cc",
+ "libc",
+ "thiserror 2.0.20",
+ "winapi",
 ]
 
 [[package]]
@@ -2600,12 +2708,30 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "phf"
+version = "0.11.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fd6780a80ae0c52cc120a26a1a42c1ae51b247a253e4e06113d23d2c2edd078"
+dependencies = [
+ "phf_shared 0.11.3",
+]
+
+[[package]]
+name = "phf"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c1562dc717473dbaa4c1f85a36410e03c047b2e7df7f45ee938fbef64ae7fadf"
 dependencies = [
- "phf_shared",
+ "phf_shared 0.13.1",
  "serde",
+]
+
+[[package]]
+name = "phf_shared"
+version = "0.11.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67eabc2ef2a60eb7faa00097bd1ffdb5bd28e62bf39990626a582201b7a754e5"
+dependencies = [
+ "siphasher",
 ]
 
 [[package]]
@@ -3601,6 +3727,58 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio-gaussdb"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "139085f622d4c709965315e008e7644589dac513edd626d4a1260b081d957c01"
+dependencies = [
+ "async-trait",
+ "byteorder",
+ "bytes",
+ "fallible-iterator 0.2.0",
+ "futures-channel",
+ "futures-util",
+ "gaussdb-protocol",
+ "gaussdb-types",
+ "log",
+ "parking_lot",
+ "percent-encoding",
+ "phf 0.11.3",
+ "pin-project-lite",
+ "rand 0.9.5",
+ "socket2 0.5.10",
+ "tokio",
+ "tokio-util",
+ "whoami 1.6.1",
+]
+
+[[package]]
+name = "tokio-kingbase"
+version = "0.1.0"
+source = "git+https://github.com/king-db/rust-kingbase.git?branch=main#aec878c12a1ddaa01976ec785c22e379433fbc0d"
+dependencies = [
+ "async-trait",
+ "byteorder",
+ "bytes",
+ "fallible-iterator 0.2.0",
+ "futures-channel",
+ "futures-util",
+ "kingbase-protocol",
+ "kingbase-types",
+ "log",
+ "network-interface",
+ "parking_lot",
+ "percent-encoding",
+ "phf 0.13.1",
+ "pin-project-lite",
+ "rand 0.10.2",
+ "socket2 0.6.5",
+ "tokio",
+ "tokio-util",
+ "whoami 2.1.3",
+]
+
+[[package]]
 name = "tokio-macros"
 version = "2.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3626,7 +3804,7 @@ dependencies = [
  "log",
  "parking_lot",
  "percent-encoding",
- "phf",
+ "phf 0.13.1",
  "pin-project-lite",
  "postgres-protocol",
  "postgres-types",
@@ -3634,7 +3812,7 @@ dependencies = [
  "socket2 0.6.5",
  "tokio",
  "tokio-util",
- "whoami",
+ "whoami 2.1.3",
 ]
 
 [[package]]
@@ -3889,6 +4067,12 @@ dependencies = [
 
 [[package]]
 name = "wasite"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8dad83b4f25e74f184f64c43b150b91efe7647395b42289f38e50566d82855b"
+
+[[package]]
+name = "wasite"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "66fe902b4a6b8028a753d5424909b764ccf79b7a209eac9bf97e59cda9f71a42"
@@ -3992,6 +4176,17 @@ dependencies = [
 
 [[package]]
 name = "whoami"
+version = "1.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5d4a4db5077702ca3015d3d02d74974948aba2ad9e12ab7df718ee64ccd7e97d"
+dependencies = [
+ "libredox",
+ "wasite 0.1.0",
+ "web-sys",
+]
+
+[[package]]
+name = "whoami"
 version = "2.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "626c4bac6755d76ffc12cb01b2eac751db1996b9e0041de9aa02c8c211ddc82c"
@@ -3999,7 +4194,7 @@ dependencies = [
  "libc",
  "libredox",
  "objc2-system-configuration",
- "wasite",
+ "wasite 1.0.2",
  "web-sys",
 ]
 
@@ -4010,6 +4205,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72069c3113ab32ab29e5584db3c6ec55d416895e60715417b5b883a357c3e471"
 
 [[package]]
+name = "winapi"
+version = "0.3.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c839a674fcd7a98952e593242ea400abe93992746761e38641405d28b00f419"
+dependencies = [
+ "winapi-i686-pc-windows-gnu",
+ "winapi-x86_64-pc-windows-gnu",
+]
+
+[[package]]
+name = "winapi-i686-pc-windows-gnu"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6"
+
+[[package]]
 name = "winapi-util"
 version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4017,6 +4228,12 @@ checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "winapi-x86_64-pc-windows-gnu"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
 
 [[package]]
 name = "windows-core"

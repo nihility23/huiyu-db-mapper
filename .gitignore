@@ -1,2 +1,7 @@
 .idea
 target/
+target
+*.patch
+*.py
+*.py1
+.workbuddy

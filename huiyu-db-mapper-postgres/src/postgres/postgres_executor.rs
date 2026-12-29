@@ -4,7 +4,7 @@ use huiyu_db_mapper_core::base::error::DatabaseError;
 use huiyu_db_mapper_core::base::param::ParamValue;
 use huiyu_db_mapper_core::pool::datasource::get_datasource_name;
 use huiyu_db_mapper_core::pool::db_manager::DbManager;
-use huiyu_db_mapper_core::sql::executor::{Executor, RowType};
+use huiyu_db_mapper_core::sql::executor::{Executor, PlaceholderStyle, RowType};
 use huiyu_db_mapper_core::with_conn_scope;
 use std::sync::Arc;
 use chrono::{Local, NaiveDateTime, TimeZone};
@@ -13,7 +13,6 @@ use tokio::sync::Mutex;
 use tokio::task_local;
 use tokio_postgres::types::{FromSql, ToSql, Type};
 use tokio_postgres::Row;
-use tracing::warn;
 
 task_local! {
     pub static POSTGRES_CONN_REGISTER : Arc<Mutex<Object>>;
@@ -50,6 +49,11 @@ impl Executor for PostgresSqlExecutor {
     type Row<'a> = PostgresRow;
     type Conn = Object;
 
+    // §27 建议 2：占位符翻译已收敛到 core，方言只需声明风格。
+    fn placeholder_style(&self) -> PlaceholderStyle {
+        PlaceholderStyle::PostgresDollar
+    }
+
 
     async fn query<T, R, F, Q>(&self, conn: Arc<Mutex<Self::Conn>>, sql: &str, params: &Vec<ParamValue>, mapper: F, processor: Q) -> Result<R, DatabaseError>
     where
@@ -59,11 +63,8 @@ impl Executor for PostgresSqlExecutor {
         Q: FnOnce(Vec<T>) -> Result<R, DatabaseError> + Send + 'static
     {
 
-        let mut str = sql.to_string();
-        for i in 0..params.len() {
-            str = str.replacen("?", &format!("${}", i+1), 1);
-            warn!("postgre sql : {}", str);
-        }
+        // 占位符翻译已收敛到 core（§27 建议 2）：exec_basic / query_basic 下发前统一翻译
+        let str = self.placeholder_style().translate(sql, params.len());
         let conn = conn.lock().await;
         let stmt = conn.prepare(str.as_str()).await.map_err(|e| {
             DatabaseError::ExecuteError(format!("prepare sql error: {:?}", e))
@@ -82,11 +83,8 @@ impl Executor for PostgresSqlExecutor {
     }
 
     async fn execute(&self, conn: Arc<Mutex<Self::Conn>>, sql: &str, params: &Vec<ParamValue>) -> Result<u64, DatabaseError> {
-        let mut str = sql.to_string();
-        for i in 0..params.len() {
-            str = str.replacen("?", &format!("${}", i+1), 1);
-            warn!("postgre sql : {}", str);
-        }
+        // 占位符翻译已收敛到 core（§27 建议 2）：exec_basic / query_basic 下发前统一翻译
+        let str = self.placeholder_style().translate(sql, params.len());
         let sql_values = ParamValueWrapper::convert_param_values(params)?;
 
         // 获取引用

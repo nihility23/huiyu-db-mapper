@@ -8,6 +8,8 @@ pub enum DbType{
     Oracle,
     Oracle11g,
     Dameng,
+    Kingbase,
+    Gaussdb,
     Other,
 }
 
@@ -20,6 +22,8 @@ impl Display for DbType {
             DbType::Oracle => write!(f, "oracle"),
             DbType::Oracle11g => write!(f, "oracle11g"),
             DbType::Dameng => write!(f, "dameng"), 
+            DbType::Kingbase => write!(f, "kingbase"),
+            DbType::Gaussdb => write!(f, "gaussdb"),
             // DbType::SqlServer => write!(f, "sqlserver"),
             DbType::Other => write!(f, "other"),
         }

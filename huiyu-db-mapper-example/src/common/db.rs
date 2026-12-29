@@ -9,6 +9,8 @@ pub fn init_dbs(){
     // init_oracle();
     // init_oracle11g();
     // init_dameng();
+    // init_kingbase();
+    // init_gaussdb();
 }
 
 fn init_postgres(){
@@ -72,4 +74,28 @@ fn init_dameng(){
                                         Some("medilink".to_string()),Some("Hifly@2026".to_string()),
     );
     DbTypeWrapper::register_dbs(vec![db_config_dameng]).expect("Failed to register db");
+}
+
+fn init_kingbase(){
+    println!("init kingbase");
+    // kingbase://user:pwd@localhost:54321/dbname?sslmode=disable
+    let db_config_kingbase = DbConfig::new(DbType::Kingbase,
+                                          "kingbase".to_string(),
+                                          Some("kingbase://system:kingbase@localhost:54321/test?sslmode=disable".to_string()),
+                                          None,
+                                          None,
+    );
+    DbTypeWrapper::register_dbs(vec![db_config_kingbase]).expect("Failed to register db");
+}
+
+fn init_gaussdb(){
+    println!("init gaussdb");
+    // gaussdb://user:pwd@localhost:5433/dbname?sslmode=disable
+    let db_config_gaussdb = DbConfig::new(DbType::Gaussdb,
+                                          "gaussdb".to_string(),
+                                          Some("gaussdb://gaussdb:Gaussdb%40123@localhost:5433/postgres?sslmode=disable".to_string()),
+                                          None,
+                                          None,
+    );
+    DbTypeWrapper::register_dbs(vec![db_config_gaussdb]).expect("Failed to register db");
 }

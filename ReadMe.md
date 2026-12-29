@@ -64,7 +64,8 @@ Huiyu DB Mapper 把「SQL 构造」与「连接管理 / 语句执行」彻底分
 ```toml
 [dependencies]
 huiyu-db-mapper = { version = "0.1.5", features = ["sqlite"] }
-# 也可组合多个：features = ["postgres", "mysql", "kingbase", "gaussdb"]
+# 也可组合多个：features = ["postgres", "mysql", "gaussdb"]
+# kingbase 需使用本地工作区（crates.io 0.1.5 暂不含该 feature，见注意事项 7）
 ```
 
 **2）注册数据源（启动时执行一次）：**
@@ -535,3 +536,4 @@ impl RoleMapper {
 #### 4.update / delete 的 query_wrapper 为空时返回 Err，不再 panic，也不会退化成全表更新/删除
 #### 5.update 写不出 NULL（None 的列不进 SET）；按调用粒度清列用 query_wrapper.set_null(E::COL)
 #### 6.update_with_null 会把全部列（含主键）写进 SET，用错一次的后果是清掉一整行，优先用上面第 5 条
+#### 7.crates.io 的 0.1.5 主包不含 `kingbase` feature（`tokio-kingbase` 官方驱动未上架 crates.io，git 依赖无法通过发布校验）；金仓适配可在本地工作区使用，或等待驱动发布后随后续版本提供

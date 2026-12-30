@@ -29,7 +29,7 @@ Huiyu DB Mapper 把「SQL 构造」与「连接管理 / 语句执行」彻底分
 |------|------|
 | **一套实体与 Wrapper，多数据库方言** | `QueryWrapper` 统一产出 `?` 占位符，core 在下发前按方言翻译为 `$n`（PostgreSQL / Kingbase / GaussDB）或 `:n`（Oracle）；分页、大小写敏感转义与主键回写由各 SQL 生成器负责，换库不动业务代码 |
 | **编译期宏生成 CRUD** | `#[mapper]` 一键展开 `select` / `select_page` / `insert` / `insert_batch` / `update` / `update_with_null` / `delete` 及按主键系列方法；`select_impl!` / `execute_impl!` 支持自定义 SQL 与 `#{qw}` 条件拼接 |
-| **国产数据库原生驱动** | 金仓 KingbaseES 走官方 `rust-kingbase`，GaussDB / openGauss 走官方 `tokio-gaussdb`，达梦走 `dameng_rust_sdk`，无需 JDBC 桥接或外部客户端（Oracle 11g 除外） |
+| **国产数据库纯 Rust 驱动** | 金仓 KingbaseES 走官方 `rust-kingbase`，GaussDB / openGauss 走官方 `tokio-gaussdb`，达梦走纯 Rust 线协议驱动 `dm-rust`，无需 JDBC / ODBC 桥接或安装数据库客户端（Oracle 11g 除外） |
 | **多数据源与事务宏** | `DbTypeWrapper::register_dbs` 注册任意个命名数据源，`#[datasource("name")]` 指定作用域，`transactional!` 返回 `Result` 决定提交或回滚 |
 | **按需编译、按职责拆包** | 未开启的 feature 不引入驱动依赖；core / macros / impl / 方言适配 / 门面 crate 分层清晰，可单独测试与发布 |
 
@@ -42,7 +42,7 @@ Huiyu DB Mapper 把「SQL 构造」与「连接管理 / 语句执行」彻底分
 | PostgreSQL | `huiyu-db-mapper-postgres` | `tokio-postgres` + `deadpool-postgres` | ✅ | 支持 `?` → `$n` 翻译 |
 | Oracle (>12) | `huiyu-db-mapper-oracle` | `oracle-rs` + `deadpool-oracle` | ✅ | 无需 Instant Client |
 | Oracle 11g | `huiyu-db-mapper-oracle11g` | `oracle` + `r2d2-oracle` | ✅ | 需安装 Oracle Instant Client 并配置环境变量 |
-| Dameng（达梦） | `huiyu-db-mapper-dameng` | `dameng_rust_sdk` | 🚧 | 未勾选完成 |
+| Dameng（达梦） | `huiyu-db-mapper-dameng` | `dm-rust` | ✅ | DM8 纯 Rust 二进制线协议，无需 ODBC 客户端；默认开启 TLS（rustls） |
 | KingbaseES（金仓） | `huiyu-db-mapper-kingbase` | `tokio-kingbase`（官方原生驱动） | ✅ | PG 兼容模式；驱动为 git 源 |
 | GaussDB / openGauss | `huiyu-db-mapper-gaussdb` | `tokio-gaussdb`（官方原生驱动） | ✅ | PG 兼容模式；`NUMERIC` 按二进制协议自实现 |
 
@@ -63,9 +63,9 @@ Huiyu DB Mapper 把「SQL 构造」与「连接管理 / 语句执行」彻底分
 
 ```toml
 [dependencies]
-huiyu-db-mapper = { version = "0.1.5", features = ["sqlite"] }
-# 也可组合多个：features = ["postgres", "mysql", "gaussdb"]
-# kingbase 需使用本地工作区（crates.io 0.1.5 暂不含该 feature，见注意事项 7）
+huiyu-db-mapper = { version = "0.1.6", features = ["sqlite"] }
+# 也可组合多个：features = ["postgres", "mysql", "gaussdb", "dameng"]
+# kingbase 需使用本地工作区（crates.io 0.1.6 暂不含该 feature，见注意事项 7）
 ```
 
 **2）注册数据源（启动时执行一次）：**
@@ -208,6 +208,7 @@ fn init_gaussdb(){
 |postgres| postgresql://localhost:5432/mydb?sslmode=require |
 |kingbase| kingbase://user:pwd@localhost:54321/mydb?sslmode=disable（省略端口默认 54321） |
 |gaussdb| gaussdb://user:pwd@localhost:5433/mydb?sslmode=disable（省略端口默认 5432，建议显式指定；密码中的 `@` 需写成 `%40`） |
+|dameng| dm://SYSDBA:SYSDBA001@localhost:5236/SYSDBA?ssl_verify=false（省略端口默认 5236；也支持 `dameng://`、JDBC 风格 `dm://host:port?schema=...` 与 `host=... port=... user=... password=...` 形式） |
 |oracle|       host:port/service_name|
 |oracle|             host/service_name|
 |oracle|            host:port:sid|
@@ -222,7 +223,7 @@ fn init_gaussdb(){
 | `postgres` | 启用 PostgreSQL 适配（`tokio-postgres`） |
 | `oracle` | 启用 Oracle (>12) 适配（`oracle-rs`） |
 | `oracle11g` | 启用 Oracle 11g 适配（需 Instant Client） |
-| `dameng` | 启用达梦适配（`dameng_rust_sdk`） |
+| `dameng` | 启用达梦适配（纯 Rust 驱动 `dm-rust`，无需安装达梦 ODBC 客户端） |
 | `kingbase` | 启用金仓 KingbaseES 适配（`tokio-kingbase`，PG 兼容模式） |
 | `gaussdb` | 启用 GaussDB / openGauss 适配（`tokio-gaussdb`，PG 兼容模式） |
 
@@ -517,7 +518,8 @@ impl RoleMapper {
 ## 文档与示例
 
 - [示例源码](https://github.com/nihility23/huiyu-db-mapper/tree/master/huiyu-db-mapper-example) · [本地示例目录](huiyu-db-mapper-example/src)
-- [发布总结（KingbaseES / GaussDB 适配）](huiyu-db-mapper/docs/release/发布总结-0.1.5.md)
+- [发布总结 0.1.5（KingbaseES / GaussDB 适配）](huiyu-db-mapper/docs/release/发布总结-0.1.5.md)
+- [发布总结 0.1.6（达梦纯 Rust 驱动）](huiyu-db-mapper/docs/release/发布总结-0.1.6.md)
 
 ## 许可
 
@@ -536,4 +538,5 @@ impl RoleMapper {
 #### 4.update / delete 的 query_wrapper 为空时返回 Err，不再 panic，也不会退化成全表更新/删除
 #### 5.update 写不出 NULL（None 的列不进 SET）；按调用粒度清列用 query_wrapper.set_null(E::COL)
 #### 6.update_with_null 会把全部列（含主键）写进 SET，用错一次的后果是清掉一整行，优先用上面第 5 条
-#### 7.crates.io 的 0.1.5 主包不含 `kingbase` feature（`tokio-kingbase` 官方驱动未上架 crates.io，git 依赖无法通过发布校验）；金仓适配可在本地工作区使用，或等待驱动发布后随后续版本提供
+#### 7.crates.io 的 0.1.6 主包不含 `kingbase` feature（`tokio-kingbase` 官方驱动未上架 crates.io，git 依赖无法通过发布校验）；金仓适配可在本地工作区使用，或等待驱动发布后随后续版本提供
+#### 8.crates.io 0.1.6 的 `dameng` feature 已切换为纯 Rust 驱动 `dm-rust 0.1.1`，无需安装达梦 ODBC 客户端；URL 兼容原有 `dm://` / `dameng://` 与 JDBC 风格参数

@@ -14,12 +14,14 @@ keywords = {workspace = true}
 license = { workspace = true }
 repository = {workspace = true}
 
-
 [dependencies]
 huiyu-db-mapper-core = { workspace = true }
-tokio = { workspace = true}
+tokio = { workspace = true }
+deadpool = { workspace = true, features = ["rt_tokio_1"] }
+deadpool-sync = { workspace = true }
 chrono = {workspace = true}
 tracing = {workspace = true}
-futures-util = {workspace = true}
-dameng_rust_sdk = "0.1.3"
-url = "2.5.8"
+rust_decimal = {workspace = true}
+
+### Pure Rust DM8 wire-protocol driver: https://github.com/daxiangme/dm-rust
+dm-rust = { workspace = true }

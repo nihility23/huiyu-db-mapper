@@ -16,7 +16,7 @@ members = ["huiyu-db-mapper-macros",
 ]
 
 [workspace.package]
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 authors = ["Nihility123"]
 description = "Database Query Tool with Deadpool. Query Wrapper Tool. Orm Tool. Like mybatis plus"
@@ -34,18 +34,18 @@ repository = "https://github.com/nihility23/huiyu-db-mapper.git"
 [workspace.dependencies]
 
 #### members
-huiyu-db-mapper = { path = "huiyu-db-mapper", version = "0.1.5"}
-huiyu-db-mapper-core = { path = "huiyu-db-mapper-core" , version = "0.1.5"}
-huiyu-db-mapper-impl = { path = "huiyu-db-mapper-impl", version = "0.1.5"}
-huiyu-db-mapper-macros = { path = "huiyu-db-mapper-macros", version = "0.1.5"}
-huiyu-db-mapper-sqlite = { path = "huiyu-db-mapper-sqlite" , version = "0.1.5"}
-huiyu-db-mapper-mysql = { path = "huiyu-db-mapper-mysql" , version = "0.1.5"}
-huiyu-db-mapper-postgres = { path = "huiyu-db-mapper-postgres" , version = "0.1.5"}
-huiyu-db-mapper-oracle = { path = "huiyu-db-mapper-oracle" , version = "0.1.5"}
-huiyu-db-mapper-oracle11g = { path = "huiyu-db-mapper-oracle11g" , version = "0.1.5"}
-huiyu-db-mapper-dameng = { path = "huiyu-db-mapper-dameng" , version = "0.1.5"}
-huiyu-db-mapper-kingbase = { path = "huiyu-db-mapper-kingbase" , version = "0.1.5"}
-huiyu-db-mapper-gaussdb = { path = "huiyu-db-mapper-gaussdb" , version = "0.1.5"}
+huiyu-db-mapper = { path = "huiyu-db-mapper", version = "0.1.6"}
+huiyu-db-mapper-core = { path = "huiyu-db-mapper-core" , version = "0.1.6"}
+huiyu-db-mapper-impl = { path = "huiyu-db-mapper-impl", version = "0.1.6"}
+huiyu-db-mapper-macros = { path = "huiyu-db-mapper-macros", version = "0.1.6"}
+huiyu-db-mapper-sqlite = { path = "huiyu-db-mapper-sqlite" , version = "0.1.6"}
+huiyu-db-mapper-mysql = { path = "huiyu-db-mapper-mysql" , version = "0.1.6"}
+huiyu-db-mapper-postgres = { path = "huiyu-db-mapper-postgres" , version = "0.1.6"}
+huiyu-db-mapper-oracle = { path = "huiyu-db-mapper-oracle" , version = "0.1.6"}
+huiyu-db-mapper-oracle11g = { path = "huiyu-db-mapper-oracle11g" , version = "0.1.6"}
+huiyu-db-mapper-dameng = { path = "huiyu-db-mapper-dameng" , version = "0.1.6"}
+huiyu-db-mapper-kingbase = { path = "huiyu-db-mapper-kingbase" , version = "0.1.6"}
+huiyu-db-mapper-gaussdb = { path = "huiyu-db-mapper-gaussdb" , version = "0.1.6"}
 
 ##### common
 chrono = { version = "0.4.42",features = ["serde"] }
@@ -86,3 +86,5 @@ tokio-kingbase = { git = "https://github.com/king-db/rust-kingbase.git", branch 
 bytes = "1.11"
 ### gaussdb (gaussdb-rust 官方原生驱动)
 tokio-gaussdb = { version = "0.1.0", features = ["with-chrono-0_4"] }
+### dameng (纯 Rust DM8 二进制线协议驱动，无需 ODBC 客户端)
+dm-rust = "0.1.1"
